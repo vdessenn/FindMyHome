@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Six real entries out of the 44,000 the live sitemap carries. No lastmod: there is none
+     to read, which is why newness comes from our database (principle 5). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+        <loc>https://www.orpi.com/annonce-vente-maison-t5-springfield-12345-00000000-0000-4000-8000-000000000001/</loc>
+    </url>
+    <url>
+        <loc>https://www.orpi.com/annonce-vente-maison-t4-evergreen-12350-00000000-0000-4000-8000-000000000003/</loc>
+    </url>
+    <url>
+        <loc>https://www.orpi.com/annonce-vente-appartement-t2-springfield-12345-00000000-0000-4000-8000-000000000004/</loc>
+    </url>
+    <url>
+        <loc>https://www.orpi.com/annonce-vente-maison-t8-springfield-12347-00000000-0000-4000-8000-000000000005/</loc>
+    </url>
+    <url>
+        <loc>https://www.orpi.com/annonce-vente-appartement-t3-francheville-69340-1394-028092-530/</loc>
+    </url>
+    <url>
+        <loc>https://www.orpi.com/annonce-vente-maison-t4-villers-sur-meuse-55220-7230-048927-180/</loc>
+    </url>
+</urlset>
