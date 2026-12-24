@@ -66,6 +66,21 @@ def test_send_when_empty_defaults_to_false(tmp_path: Path) -> None:
     assert load(write(tmp_path, VALID)).digest.send_when_empty is False
 
 
+def test_the_digest_language_defaults_to_english(tmp_path: Path) -> None:
+    assert load(write(tmp_path, VALID)).digest.language == "en"
+
+
+def test_the_digest_can_be_written_in_french(tmp_path: Path) -> None:
+    config = load(write(tmp_path, VALID + '\n[digest]\nlanguage = "fr"\n'))
+    assert config.digest.language == "fr"
+
+
+def test_an_unknown_digest_language_is_rejected(tmp_path: Path) -> None:
+    """A typo here would otherwise crash at render time, after a whole run of fetching."""
+    with pytest.raises(ConfigError, match="language: 'de' is not one of"):
+        load(write(tmp_path, VALID + '\n[digest]\nlanguage = "de"\n'))
+
+
 def test_the_smtp_from_key_becomes_the_sender(tmp_path: Path) -> None:
     """`from` is a Python keyword: the TOML key and the attribute cannot share a name."""
     config = load(write(tmp_path, VALID))

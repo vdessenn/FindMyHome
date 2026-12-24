@@ -40,16 +40,56 @@ def _e(value: object) -> str:
     return html.escape(str(value))
 
 
+# Per language: each section's heading with how the subject counts it (singular, plural), in the
+# order `_sections` returns its rows, then the loose words. Explicit pairs rather than a plural
+# rule: French agrees the adjective too ("nouvelles annonces"), which no `+ "s"` survives.
+_SECTIONS: dict[str, tuple[tuple[str, str, str], ...]] = {
+    "en": (
+        ("New listings", "new", "new"),
+        ("Price drops", "price drop", "price drops"),
+        ("Price rises", "price rise", "price rises"),
+        ("Removed", "removed", "removed"),
+    ),
+    "fr": (
+        ("Nouvelles annonces", "nouvelle annonce", "nouvelles annonces"),
+        ("Baisses de prix", "baisse de prix", "baisses de prix"),
+        ("Hausses de prix", "hausse de prix", "hausses de prix"),
+        ("Retirées", "annonce retirée", "annonces retirées"),
+    ),
+}
+_WORDS: dict[str, dict[str, str]] = {
+    "en": {
+        "rooms": "rooms",
+        "decimal": ".",
+        "anomalies": "Anomalies",
+        "anomaly": "anomaly",
+        "quiet": "Nothing moved.",
+        "nothing": "nothing new",
+    },
+    "fr": {
+        "rooms": "pièces",
+        "decimal": ",",
+        "anomalies": "Anomalies",
+        "anomaly": "anomalie",
+        "quiet": "Rien n'a bougé.",
+        "nothing": "rien de nouveau",
+    },
+}
+
+
 def _price(value: int | None) -> str | None:
     return None if value is None else f"{value:,} €".replace(",", " ")
 
 
-def _facts(listing: Listing) -> str:
+def _facts(listing: Listing, words: dict[str, str]) -> str:
     """Whatever is known about a listing, in one line. What is unknown is left out, not invented."""
+    surface = None if listing.surface is None else f"{listing.surface:g}"
+    if surface is not None:
+        surface = surface.replace(".", words["decimal"])
     known = (
         _price(listing.price),
-        None if listing.surface is None else f"{listing.surface:g} m²",
-        None if listing.rooms is None else f"{listing.rooms} rooms",
+        None if surface is None else f"{surface} m²",
+        None if listing.rooms is None else f"{listing.rooms} {words['rooms']}",
         listing.city,
         listing.agency,
         listing.site,
@@ -61,11 +101,11 @@ def _move(change: PriceChange) -> str:
     return f" ({_price(change.old_price)} → {_price(change.new_price)})"
 
 
-def _text_row(listing: Listing, note: str) -> str:
-    return f"- {listing.title or listing.url}{note}\n  {_facts(listing)}\n  {listing.url}"
+def _text_row(listing: Listing, note: str, words: dict[str, str]) -> str:
+    return f"- {listing.title or listing.url}{note}\n  {_facts(listing, words)}\n  {listing.url}"
 
 
-def _html_row(listing: Listing, note: str) -> str:
+def _html_row(listing: Listing, note: str, words: dict[str, str]) -> str:
     photo = (
         ""
         if listing.photo_url is None
@@ -75,21 +115,19 @@ def _html_row(listing: Listing, note: str) -> str:
     return (
         f'<li style="margin:0 0 18px;overflow:hidden;list-style:none">{photo}'
         f'<a href="{_e(listing.url)}">{_e(listing.title or listing.url)}</a>{_e(note)}'
-        f'<div style="{_MUTED}">{_e(_facts(listing))}</div></li>'
+        f'<div style="{_MUTED}">{_e(_facts(listing, words))}</div></li>'
     )
 
 
-def _sections(runs: Sequence[Changes]) -> list[tuple[str, str, list[tuple[Listing, str]]]]:
-    """Each section as (heading, how the subject counts it, rows).
-
-    Drops before rises: the reason this email gets opened comes first.
-    """
+def _sections(runs: Sequence[Changes]) -> list[list[tuple[Listing, str]]]:
+    """Each section's rows, in the order of `_SECTIONS`. Drops before rises: the reason this email
+    gets opened comes first."""
     moves = [change for run in runs for change in run.price_changes]
     return [
-        ("New listings", "new", [(found, "") for run in runs for found in run.new]),
-        ("Price drops", "price drops", [(m.listing, _move(m)) for m in moves if m.is_drop]),
-        ("Price rises", "price rises", [(m.listing, _move(m)) for m in moves if not m.is_drop]),
-        ("Removed", "removed", [(gone, "") for run in runs for gone in run.removed]),
+        [(found, "") for run in runs for found in run.new],
+        [(m.listing, _move(m)) for m in moves if m.is_drop],
+        [(m.listing, _move(m)) for m in moves if not m.is_drop],
+        [(gone, "") for run in runs for gone in run.removed],
     ]
 
 
@@ -103,50 +141,56 @@ def is_quiet(runs: Sequence[Changes]) -> bool:
     An anomaly is something to say even when the market did not move: `send_when_empty` is about a
     calm market, never about a scraper that stopped answering (principle 6).
     """
-    return not _anomalies(runs) and not any(rows for _, _, rows in _sections(runs))
+    return not _anomalies(runs) and not any(_sections(runs))
 
 
-def _count(number: int, label: str) -> str:
-    return f"{number} {label[:-1] if number == 1 and label.endswith('s') else label}"
+def _count(number: int, singular: str, plural: str) -> str:
+    return f"{number} {singular if number == 1 else plural}"
 
 
-def render(runs: Sequence[Changes]) -> Mail:
+def render(runs: Sequence[Changes], language: str = "en") -> Mail:
     """The digest as a subject and two bodies. Pure: it neither reads nor sends anything."""
-    sections = _sections(runs)
+    words = _WORDS[language]
+    sections = [
+        (heading, singular, plural, rows)
+        for (heading, singular, plural), rows in zip(
+            _SECTIONS[language], _sections(runs), strict=True
+        )
+        if rows
+    ]
     anomalies = _anomalies(runs)
     text: list[str] = []
     body: list[str] = []
 
-    for heading, _, rows in sections:
-        if not rows:
-            continue
+    for heading, _, _, rows in sections:
         text.append(
-            f"{heading}\n{'=' * len(heading)}\n" + "\n".join(_text_row(*row) for row in rows)
+            f"{heading}\n{'=' * len(heading)}\n" + "\n".join(_text_row(*row, words) for row in rows)
         )
         body.append(
             f"<h2 style='font-size:17px'>{heading}</h2><ul style='padding:0'>"
-            + "".join(_html_row(*row) for row in rows)
+            + "".join(_html_row(*row, words) for row in rows)
             + "</ul>"
         )
     if anomalies:
-        text.append("Anomalies\n=========\n" + "\n".join(f"- {note}" for note in anomalies))
+        heading = words["anomalies"]
+        text.append(
+            f"{heading}\n{'=' * len(heading)}\n" + "\n".join(f"- {note}" for note in anomalies)
+        )
         body.append(
-            "<h2 style='font-size:17px'>Anomalies</h2><ul>"
+            f"<h2 style='font-size:17px'>{heading}</h2><ul>"
             + "".join(f"<li>{_e(note)}</li>" for note in anomalies)
             + "</ul>"
         )
 
-    counts = [_count(len(rows), label) for _, label, rows in sections if rows]
+    counts = [_count(len(rows), singular, plural) for _, singular, plural, rows in sections]
     if anomalies:
-        counts.append(
-            f"{len(anomalies)} anomaly" if len(anomalies) == 1 else f"{len(anomalies)} anomalies"
-        )
+        counts.append(_count(len(anomalies), words["anomaly"], words["anomalies"].lower()))
     return Mail(
-        subject=f"FindMyHome: {', '.join(counts) or 'nothing new'}",
-        text="\n\n".join(text) or "Nothing moved.",
+        subject=f"FindMyHome: {', '.join(counts) or words['nothing']}",
+        text="\n\n".join(text) or words["quiet"],
         html=(
             "<html><body style='font-family:system-ui,sans-serif;font-size:15px;color:#222'>"
-            + ("".join(body) or "<p>Nothing moved.</p>")
+            + ("".join(body) or f"<p>{words['quiet']}</p>")
             + f"<p style='{_MUTED};font-size:12px'>FindMyHome</p></body></html>"
         ),
     )

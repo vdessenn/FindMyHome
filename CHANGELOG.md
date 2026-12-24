@@ -7,6 +7,10 @@ versioning: [SemVer](https://semver.org/).
 
 ### Added
 
+- `[digest] language`: the digest in English (default) or French. Each language carries its
+  labels as explicit singular/plural pairs, so the subject agrees in number in both
+  ("1 nouvelle annonce", "2 nouvelles annonces"). An unknown language is a configuration error,
+  not a crash after a whole run of fetching.
 - Project foundations: `pyproject.toml` (uv, `uv_build` backend, flat layout), `uv.lock` under
   version control, Python pinned to 3.13 for development.
 - Quality tooling: ruff (lint + format), mypy `--strict`, pytest, `pre-commit` with secret

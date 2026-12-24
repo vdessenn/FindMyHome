@@ -176,3 +176,36 @@ def test_a_refused_delivery_is_a_digest_error_not_an_smtplib_one(
     smtp_server.failure = smtplib.SMTPRecipientsRefused({})
     with pytest.raises(DigestError):
         send(SMTP, render([changes(new=[listing()])]))
+
+
+# -- in French --------------------------------------------------------------
+
+
+def test_every_language_the_config_accepts_has_its_labels() -> None:
+    from findmyhome.config import LANGUAGES
+    from findmyhome.digest import _SECTIONS, _WORDS
+
+    assert set(_SECTIONS) == set(_WORDS) == set(LANGUAGES)
+
+
+def test_the_digest_speaks_french_in_both_bodies() -> None:
+    mail = render([changes(new=[listing()], removed=[listing("2")])], "fr")
+    for body in (mail.text, mail.html):
+        assert "Nouvelles annonces" in body
+        assert "Retirées" in body
+        assert "5 pièces" in body
+        assert "87,34 m²" in body
+        assert "New listings" not in body
+
+
+def test_the_french_subject_agrees_in_number() -> None:
+    one = render([changes(new=[listing()], anomaly="orpi: 0 annonce")], "fr")
+    two = render([changes(new=[listing("1"), listing("2")], removed=[listing("3")])], "fr")
+    assert one.subject == "FindMyHome: 1 nouvelle annonce, 1 anomalie"
+    assert two.subject == "FindMyHome: 2 nouvelles annonces, 1 annonce retirée"
+
+
+def test_a_quiet_french_digest_says_so_in_french() -> None:
+    mail = render([changes()], "fr")
+    assert mail.subject == "FindMyHome: rien de nouveau"
+    assert mail.text == "Rien n'a bougé."

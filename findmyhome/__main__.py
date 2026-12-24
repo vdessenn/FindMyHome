@@ -214,7 +214,7 @@ def _run(
             runs.append(store.diff(name, listings, error=error, commit=False))
 
         failed = any([_summarise(changes) for changes in runs])
-        mail = render(runs)
+        mail = render(runs, config.digest.language)
 
         if dry_run:
             print(f"\n{mail.subject}\n\n{mail.text}")

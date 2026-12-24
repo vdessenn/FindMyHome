@@ -23,6 +23,7 @@ from findmyhome.listing import Listing, Transaction
 
 PASSWORD_ENV = "FINDMYHOME_SMTP_PASSWORD"
 TRANSACTIONS: tuple[str, ...] = ("sale", "rent")
+LANGUAGES: tuple[str, ...] = ("en", "fr")
 
 # Relative on purpose: the Docker image runs in /data, so this default lands on the mounted
 # volume without a single absolute path anywhere in the code (principle 7).
@@ -110,6 +111,7 @@ class Storage:
 @dataclass(frozen=True, slots=True)
 class Digest:
     send_when_empty: bool = False
+    language: str = "en"
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,8 +184,8 @@ class _Table:
             return ()
         return tuple(cast(list[str], raw))
 
-    def choice(self, key: str, allowed: tuple[str, ...]) -> str:
-        value = self.required(key, str)
+    def choice(self, key: str, allowed: tuple[str, ...], *, default: str | None = None) -> str:
+        value = self.required(key, str) if default is None else self.optional(key, str) or default
         if value and value not in allowed:
             self._errors.append(f"[{self.name}] {key}: {value!r} is not one of {allowed}")
         return value
@@ -229,7 +231,8 @@ def load(path: Path | str) -> Config:
 
     digest_table = _Table("digest", raw.get("digest"), errors, required=False)
     send_when_empty = digest_table.optional("send_when_empty", bool)
-    digest = Digest(send_when_empty=bool(send_when_empty))
+    language = digest_table.choice("language", LANGUAGES, default="en")
+    digest = Digest(send_when_empty=bool(send_when_empty), language=language)
     digest_table.done()
 
     smtp_table = _Table("smtp", raw.get("smtp"), errors, required=True)

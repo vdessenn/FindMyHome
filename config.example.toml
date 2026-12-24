@@ -19,6 +19,7 @@ database = "findmyhome.db"    # override for one run with `--db`
 
 [digest]
 send_when_empty = false       # nothing new -> no email
+language = "en"               # "en" or "fr"
 
 [smtp]
 host = "smtp.example.net"

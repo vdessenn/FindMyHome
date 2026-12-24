@@ -53,6 +53,10 @@ cp config.example.toml config.toml   # git-ignored
 Search criteria, enabled sites and SMTP settings live in `config.toml`;
 [`config.example.toml`](config.example.toml) documents every key with neutral values.
 
+The digest is written in English by default; `[digest] language = "fr"` writes it in French —
+subject, section headings and labels, in both the HTML and the plain-text body. The listings
+themselves stay as the sites published them.
+
 **The SMTP password never appears in it**: it comes from the `FINDMYHOME_SMTP_PASSWORD`
 environment variable (see `.env.example`). The repository is public — no secret is ever
 committed.
