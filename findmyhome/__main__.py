@@ -138,7 +138,7 @@ def _healthcheck(config: Config, database: Path, max_age: float) -> int:
 
     now = datetime.now(UTC)
     problems: list[str] = []
-    with Store(database) as store:
+    with Store(database, read_only=True) as store:
         for site in config.sites:
             last = store.last_run(site)
             if last is None:

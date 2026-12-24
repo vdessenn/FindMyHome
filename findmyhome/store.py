@@ -146,13 +146,24 @@ class Store:
 
     SCHEMA_VERSION = 1
 
-    def __init__(self, path: Path | str) -> None:
+    def __init__(self, path: Path | str, *, read_only: bool = False) -> None:
+        """Open the database, creating and migrating it unless `read_only`.
+
+        `read_only` opens an existing file and never writes to it - no directory, no schema, no
+        version stamp - so the watchdog can run on a volume mounted `:ro` (decision W).
+        """
         path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(path)
+        if read_only:
+            self._conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self._conn = sqlite3.connect(path)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
-        self._migrate()
+        if read_only:
+            self._check_version()
+        else:
+            self._migrate()
 
     # -- API ---------------------------------------------------------------
 
@@ -264,13 +275,17 @@ class Store:
 
     # -- Internals ---------------------------------------------------------
 
-    def _migrate(self) -> None:
+    def _check_version(self) -> int:
         version = int(self._conn.execute("PRAGMA user_version").fetchone()[0])
         if version > self.SCHEMA_VERSION:
             raise RuntimeError(
                 f"database schema v{version} is newer than this version of findmyhome "
                 f"(v{self.SCHEMA_VERSION}): upgrade findmyhome rather than downgrade the database"
             )
+        return version
+
+    def _migrate(self) -> None:
+        self._check_version()
         with self._conn:
             self._conn.executescript(_SCHEMA)
             # ponytail: no migration machinery, just the hook one would need. A schema change

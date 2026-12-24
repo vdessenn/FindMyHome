@@ -22,6 +22,12 @@ versioning: [SemVer](https://semver.org/).
 - `[smtp] tls = "starttls" | "implicit"`: implicit TLS on any port a relay chooses, not only
   465. The default still follows the port.
 
+### Fixed
+
+- `healthcheck` no longer writes to the database it inspects. Opening the store ran the schema
+  migration, which stamps `PRAGMA user_version` even when nothing changes, so the check failed on
+  a healthy database mounted read-only - the very mount the watchdog is meant to use.
+
 ### Security
 
 - SMTP connections now verify the server's certificate and host name. smtplib's default context

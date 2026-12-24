@@ -92,3 +92,23 @@ def test_one_stale_site_among_healthy_ones_still_fails(
     reported = capsys.readouterr().err
     assert "laforet" in reported
     assert "orpi" not in reported
+
+
+def test_a_read_only_database_is_checked_without_a_single_write(tmp_path: Path) -> None:
+    """Production mounts the volume `:ro` for the watchdog: opening the store must not write.
+
+    It did - the schema migration ran on every open and set `PRAGMA user_version`, which a
+    read-only mount refuses. The healthcheck then failed on a perfectly healthy database.
+    """
+    config = config_for(tmp_path, "orpi")
+    database = config.storage.database
+    record(database, "orpi", hours_ago=3)
+    before = database.read_bytes()
+    database.chmod(0o444)
+    tmp_path.chmod(0o555)  # no journal can be created next to it either
+    try:
+        assert _healthcheck(config, database, MAX_AGE) == EXIT_OK
+    finally:
+        tmp_path.chmod(0o755)
+        database.chmod(0o644)
+    assert database.read_bytes() == before
