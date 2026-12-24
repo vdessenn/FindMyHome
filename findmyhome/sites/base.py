@@ -23,6 +23,7 @@ from typing import Protocol
 from findmyhome.config import Search
 from findmyhome.fetch import Fetcher
 from findmyhome.listing import Listing
+from findmyhome.sites.laforet import Laforet
 from findmyhome.sites.orpi import Orpi
 
 
@@ -53,7 +54,7 @@ class Site(Protocol):
         ...
 
 
-SITES: dict[str, Callable[[Fetcher, Search], Site]] = {"orpi": Orpi}
+SITES: dict[str, Callable[[Fetcher, Search], Site]] = {"orpi": Orpi, "laforet": Laforet}
 
 try:
     from findmyhome_local import SITES as _private

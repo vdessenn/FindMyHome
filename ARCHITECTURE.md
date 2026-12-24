@@ -524,17 +524,20 @@ findmyhome/
     sites/
         base.py      # Site Protocol + registry + private overlay
         orpi.py
+        laforet.py
 findmyhome_local/    # optional, git-ignored: private adapters (see below)
 config.example.toml
 tests/test_store.py
 tests/test_orpi.py
+tests/test_laforet.py
 tests/fixtures/      # pruned real pages, offline tests
 ```
 
 Deliberately flat: six modules, no extra abstraction layer until a second use case demands one.
 
-Every module of that tree now exists; `sites/` holds one adapter, and a second one is what will
-prove principle 1.
+Every module of that tree now exists. `sites/` holds two adapters, and the second one went in
+without a line of the core changing: principle 1 held. What it did change were tests that used
+"a site with no adapter yet" as their way of staying offline.
 
 `findmyhome_local` is the one part of the tree this repository does not contain. Adapters for
 small agencies are the maintainer's own research and live in a separate private repository, so

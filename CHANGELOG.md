@@ -11,6 +11,22 @@ versioning: [SemVer](https://semver.org/).
   labels as explicit singular/plural pairs, so the subject agrees in number in both
   ("1 nouvelle annonce", "2 nouvelles annonces"). An unknown language is a configuration error,
   not a crash after a whole run of fetching.
+- The HTML digest is dressed: a header band, a centred 600 px column, accented section headings,
+  a footer counting the sites. It declares UTF-8 and a mobile viewport, and a hidden preheader
+  puts the subject's counts in the inbox preview instead of the first heading. Still one template
+  of about twenty lines, every scraped value still through `_e`.
+- La Forêt adapter (`sites/laforet.py`): one flat sitemap of ~28,000 listings, read through its
+  `url/loc` entries only (each also carries an `image:loc`). The slug gives transaction, town,
+  kind and rooms but no postcode, so the town prefilters only when the search names towns. Fields
+  come from the page's `viewItem` analytics event. The core did not change (principle 1).
+- `[smtp] tls = "starttls" | "implicit"`: implicit TLS on any port a relay chooses, not only
+  465. The default still follows the port.
+
+### Security
+
+- SMTP connections now verify the server's certificate and host name. smtplib's default context
+  checks neither, so the password could be handed to anyone on the path presenting any
+  certificate.
 - Project foundations: `pyproject.toml` (uv, `uv_build` backend, flat layout), `uv.lock` under
   version control, Python pinned to 3.13 for development.
 - Quality tooling: ruff (lint + format), mypy `--strict`, pytest, `pre-commit` with secret

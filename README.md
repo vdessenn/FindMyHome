@@ -6,9 +6,9 @@ small estate agencies, instead of manually doing the rounds of a dozen different
 The email only contains what moved: **new listings, price drops, price rises, removals**.
 The goal is to stop opening any site at all until an email flags something.
 
-> **Status: it works end to end**, for one site (Orpi) so far. `findmyhome run` reads the sitemap,
-> downloads the listings that can match, stores them and emails what moved. What is left is more
-> adapters — the second one is what will prove the design. The design itself — principles,
+> **Status: it works end to end**, for two sites (Orpi, La Forêt). `findmyhome run` reads the
+> sitemaps, downloads the listings that can match, stores them and emails what moved. The second
+> adapter went in without touching the core, which is what the design promised. The design itself — principles,
 > pipeline, adapter contract, data model — lives in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## How it behaves

@@ -310,8 +310,8 @@ def test_a_digest_that_cannot_be_delivered_records_nothing(
 def test_a_site_without_an_adapter_is_skipped_not_fatal(
     config: Config, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """`config.example.toml` enables laforet: the design is multi-site before the adapters are."""
+    """A configuration may name a site before its adapter exists: the design is multi-site first."""
     with Fetcher() as fetcher:
-        code = _run(config, ("laforet",), config.storage.database, dry_run=False, fetcher=fetcher)
+        code = _run(config, ("nowhere",), config.storage.database, dry_run=False, fetcher=fetcher)
     assert code == 0
-    assert "laforet" in capsys.readouterr().err
+    assert "nowhere" in capsys.readouterr().err
