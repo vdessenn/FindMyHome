@@ -81,6 +81,19 @@ def test_an_unknown_digest_language_is_rejected(tmp_path: Path) -> None:
         load(write(tmp_path, VALID + '\n[digest]\nlanguage = "de"\n'))
 
 
+def test_smtp_tls_follows_the_port_unless_told(tmp_path: Path) -> None:
+    assert load(write(tmp_path, VALID)).smtp.tls == "starttls"
+    implicit = VALID.replace("port = 587", "port = 465")
+    assert load(write(tmp_path, implicit)).smtp.tls == "implicit"
+    relay = VALID.replace("port = 587", 'port = 4650\ntls = "implicit"')
+    assert load(write(tmp_path, relay)).smtp.tls == "implicit"
+
+
+def test_an_unknown_smtp_tls_mode_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="tls: 'ssl' is not one of"):
+        load(write(tmp_path, VALID.replace("port = 587", 'port = 587\ntls = "ssl"')))
+
+
 def test_the_smtp_from_key_becomes_the_sender(tmp_path: Path) -> None:
     """`from` is a Python keyword: the TOML key and the attribute cannot share a name."""
     config = load(write(tmp_path, VALID))

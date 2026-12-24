@@ -24,6 +24,7 @@ language = "en"               # "en" or "fr"
 [smtp]
 host = "smtp.example.net"
 port = 587
+# tls = "starttls"            # or "implicit"; defaults to "implicit" on port 465 only
 from = "findmyhome@example.net"
 to = ["me@example.net"]
 # password: FINDMYHOME_SMTP_PASSWORD environment variable

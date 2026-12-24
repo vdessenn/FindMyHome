@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import html
 import smtplib
+import ssl
 from collections.abc import Sequence
 from dataclasses import dataclass
 from email.message import EmailMessage
@@ -21,6 +22,8 @@ from findmyhome.listing import Listing
 from findmyhome.store import Changes, PriceChange
 
 _MUTED = "color:#666"
+_ACCENT = "#1f6f5c"
+_H2 = f"font-size:17px;margin:28px 0 12px;padding-left:10px;border-left:4px solid {_ACCENT}"
 _TIMEOUT = 30.0
 
 
@@ -65,6 +68,7 @@ _WORDS: dict[str, dict[str, str]] = {
         "anomaly": "anomaly",
         "quiet": "Nothing moved.",
         "nothing": "nothing new",
+        "footer": "Sent by FindMyHome",
     },
     "fr": {
         "rooms": "pièces",
@@ -73,6 +77,7 @@ _WORDS: dict[str, dict[str, str]] = {
         "anomaly": "anomalie",
         "quiet": "Rien n'a bougé.",
         "nothing": "rien de nouveau",
+        "footer": "Envoyé par FindMyHome",
     },
 }
 
@@ -109,13 +114,14 @@ def _html_row(listing: Listing, note: str, words: dict[str, str]) -> str:
     photo = (
         ""
         if listing.photo_url is None
-        else f'<a href="{_e(listing.url)}"><img src="{_e(listing.photo_url)}" alt="" width="110" '
-        'style="border-radius:4px;float:left;margin:0 12px 0 0"></a>'
+        else f'<a href="{_e(listing.url)}"><img src="{_e(listing.photo_url)}" alt="" width="120" '
+        'style="border-radius:6px;float:left;margin:0 14px 0 0;max-width:35%"></a>'
     )
     return (
-        f'<li style="margin:0 0 18px;overflow:hidden;list-style:none">{photo}'
-        f'<a href="{_e(listing.url)}">{_e(listing.title or listing.url)}</a>{_e(note)}'
-        f'<div style="{_MUTED}">{_e(_facts(listing, words))}</div></li>'
+        f'<li style="margin:0 0 20px;overflow:hidden;list-style:none">{photo}'
+        f'<a href="{_e(listing.url)}" style="color:{_ACCENT};font-weight:600;text-decoration:none">'
+        f"{_e(listing.title or listing.url)}</a>{_e(note)}"
+        f'<div style="{_MUTED};margin-top:4px">{_e(_facts(listing, words))}</div></li>'
     )
 
 
@@ -167,7 +173,7 @@ def render(runs: Sequence[Changes], language: str = "en") -> Mail:
             f"{heading}\n{'=' * len(heading)}\n" + "\n".join(_text_row(*row, words) for row in rows)
         )
         body.append(
-            f"<h2 style='font-size:17px'>{heading}</h2><ul style='padding:0'>"
+            f"<h2 style='{_H2}'>{heading}</h2><ul style='padding:0;margin:0'>"
             + "".join(_html_row(*row, words) for row in rows)
             + "</ul>"
         )
@@ -177,7 +183,7 @@ def render(runs: Sequence[Changes], language: str = "en") -> Mail:
             f"{heading}\n{'=' * len(heading)}\n" + "\n".join(f"- {note}" for note in anomalies)
         )
         body.append(
-            f"<h2 style='font-size:17px'>{heading}</h2><ul>"
+            f"<h2 style='{_H2}'>{heading}</h2><ul>"
             + "".join(f"<li>{_e(note)}</li>" for note in anomalies)
             + "</ul>"
         )
@@ -185,24 +191,38 @@ def render(runs: Sequence[Changes], language: str = "en") -> Mail:
     counts = [_count(len(rows), singular, plural) for _, singular, plural, rows in sections]
     if anomalies:
         counts.append(_count(len(anomalies), words["anomaly"], words["anomalies"].lower()))
+    summary = ", ".join(counts) or words["nothing"]
+    sites = len(runs)
     return Mail(
-        subject=f"FindMyHome: {', '.join(counts) or words['nothing']}",
+        subject=f"FindMyHome: {summary}",
         text="\n\n".join(text) or words["quiet"],
         html=(
-            "<html><body style='font-family:system-ui,sans-serif;font-size:15px;color:#222'>"
+            "<!doctype html><html><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'></head>"
+            "<body style='margin:0;background:#f4f4f2;font-family:system-ui,-apple-system,"
+            "Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.45;color:#222'>"
+            # The preheader: what the inbox shows next to the subject, instead of the first heading.
+            f"<div style='display:none;max-height:0;overflow:hidden'>{summary}</div>"
+            "<div style='max-width:600px;margin:0 auto;background:#fff'>"
+            f"<div style='background:{_ACCENT};color:#fff;padding:16px 20px;font-size:18px;"
+            f"font-weight:700'>FindMyHome</div><div style='padding:4px 20px 20px'>"
             + ("".join(body) or f"<p>{words['quiet']}</p>")
-            + f"<p style='{_MUTED};font-size:12px'>FindMyHome</p></body></html>"
+            + f"</div><p style='{_MUTED};font-size:12px;padding:12px 20px;margin:0;"
+            f"border-top:1px solid #eee'>{words['footer']} · {sites} site"
+            f"{'' if sites == 1 else 's'}</p></div></body></html>"
         ),
     )
 
 
 def _server(smtp: Smtp) -> smtplib.SMTP:
-    if smtp.port == 465:
-        # Implicit TLS: the connection is encrypted before the first command, and STARTTLS on it
-        # is an error rather than an upgrade.
-        return smtplib.SMTP_SSL(smtp.host, smtp.port, timeout=_TIMEOUT)
+    # smtplib's own default context checks neither the certificate nor the host name: without
+    # this one, anyone on the path could present any certificate and read the password.
+    context = ssl.create_default_context()
+    if smtp.tls == "implicit":
+        # Encrypted before the first command, and STARTTLS on it is an error, not an upgrade.
+        return smtplib.SMTP_SSL(smtp.host, smtp.port, timeout=_TIMEOUT, context=context)
     server = smtplib.SMTP(smtp.host, smtp.port, timeout=_TIMEOUT)
-    server.starttls()
+    server.starttls(context=context)
     return server
 
 

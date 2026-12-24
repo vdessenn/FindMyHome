@@ -24,6 +24,7 @@ from findmyhome.listing import Listing, Transaction
 PASSWORD_ENV = "FINDMYHOME_SMTP_PASSWORD"
 TRANSACTIONS: tuple[str, ...] = ("sale", "rent")
 LANGUAGES: tuple[str, ...] = ("en", "fr")
+TLS_MODES: tuple[str, ...] = ("starttls", "implicit")
 
 # Relative on purpose: the Docker image runs in /data, so this default lands on the mounted
 # volume without a single absolute path anywhere in the code (principle 7).
@@ -120,6 +121,9 @@ class Smtp:
     port: int
     sender: str
     recipients: tuple[str, ...]
+    # "implicit": encrypted from the first byte (465, and any port a relay picks for it).
+    # "starttls": plain, then upgraded (587). Defaults from the port, overridable in the file.
+    tls: str = "starttls"
     # Never in the file, never in a log: the repository is public and a config gets printed by
     # accident. Absent is `None`, not an error - only sending actually needs it.
     password: str | None = field(default=None, repr=False)
@@ -236,11 +240,13 @@ def load(path: Path | str) -> Config:
     digest_table.done()
 
     smtp_table = _Table("smtp", raw.get("smtp"), errors, required=True)
+    port = smtp_table.required("port", int)
     smtp = Smtp(
         host=smtp_table.required("host", str),
-        port=smtp_table.required("port", int),
+        port=port,
         sender=smtp_table.required("from", str),
         recipients=smtp_table.strings("to"),
+        tls=smtp_table.choice("tls", TLS_MODES, default="implicit" if port == 465 else "starttls"),
         password=os.environ.get(PASSWORD_ENV),
     )
     smtp_table.done()

@@ -154,11 +154,24 @@ def test_send_starts_tls_on_the_submission_port(smtp_server: type[FakeServer]) -
     assert smtp_server.logged_in == [("findmyhome@test", "hunter2")]
 
 
-def test_an_implicit_tls_port_is_not_upgraded(smtp_server: type[FakeServer]) -> None:
+def test_an_implicit_tls_connection_is_not_upgraded(smtp_server: type[FakeServer]) -> None:
     import dataclasses
 
-    send(dataclasses.replace(SMTP, port=465), render([changes(new=[listing()])]))
-    assert not smtp_server.started_tls, "465 is already encrypted; STARTTLS on it is an error"
+    send(dataclasses.replace(SMTP, port=4650, tls="implicit"), render([changes(new=[listing()])]))
+    assert not smtp_server.started_tls, "already encrypted; STARTTLS on it is an error"
+    assert smtp_server.opened == [("smtp.test", 4650)]
+
+
+@pytest.mark.parametrize("tls", ["starttls", "implicit"])
+def test_the_server_certificate_is_verified(smtp_server: type[FakeServer], tls: str) -> None:
+    """The password crosses this connection: an unverified certificate hands it to anyone."""
+    import dataclasses
+    import ssl
+
+    send(dataclasses.replace(SMTP, tls=tls), render([changes(new=[listing()])]))
+    (context,) = smtp_server.contexts
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname
 
 
 def test_a_missing_password_is_refused_before_connecting(smtp_server: type[FakeServer]) -> None:
@@ -209,3 +222,25 @@ def test_a_quiet_french_digest_says_so_in_french() -> None:
     mail = render([changes()], "fr")
     assert mail.subject == "FindMyHome: rien de nouveau"
     assert mail.text == "Rien n'a bougé."
+
+
+# -- how it looks ------------------------------------------------------------
+
+
+def test_the_inbox_preview_shows_the_counts_not_the_first_heading() -> None:
+    mail = render([changes(new=[listing()])])
+    preheader = mail.html.split("display:none", 1)[1].split("</div>", 1)[0]
+    assert "1 new" in preheader
+
+
+def test_the_html_declares_utf8_and_a_mobile_viewport() -> None:
+    """Without them, "m²" and "→" turn to mojibake and phones render a shrunken desktop page."""
+    mail = render([changes(new=[listing()])])
+    assert "charset='utf-8'" in mail.html
+    assert "name='viewport'" in mail.html
+
+
+def test_the_footer_counts_the_sites_in_the_digest_language() -> None:
+    assert "Sent by FindMyHome · 1 site<" in render([changes()]).html
+    two = render([changes(), changes(site="laforet")], "fr")
+    assert "Envoyé par FindMyHome · 2 sites" in two.html

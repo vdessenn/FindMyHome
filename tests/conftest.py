@@ -18,10 +18,13 @@ class FakeServer:
     sent: ClassVar[list[Any]] = []
     logged_in: ClassVar[list[tuple[str, str]]] = []
     started_tls = False
+    contexts: ClassVar[list[Any]] = []
     failure: ClassVar[Exception | None] = None
 
-    def __init__(self, host: str, port: int, timeout: float = 0) -> None:
+    def __init__(self, host: str, port: int, timeout: float = 0, context: Any = None) -> None:
         FakeServer.opened.append((host, port))
+        if context is not None:
+            FakeServer.contexts.append(context)
 
     def __enter__(self) -> FakeServer:
         return self
@@ -29,8 +32,9 @@ class FakeServer:
     def __exit__(self, *exc: object) -> None:
         return None
 
-    def starttls(self) -> None:
+    def starttls(self, context: Any = None) -> None:
         FakeServer.started_tls = True
+        FakeServer.contexts.append(context)
 
     def login(self, user: str, password: str) -> None:
         FakeServer.logged_in.append((user, password))
@@ -45,7 +49,7 @@ class FakeServer:
 def smtp_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[type[FakeServer]]:
     """No test opens a socket: both entry points of smtplib answer from the fake above."""
     FakeServer.opened, FakeServer.sent, FakeServer.logged_in = [], [], []
-    FakeServer.started_tls, FakeServer.failure = False, None
+    FakeServer.started_tls, FakeServer.failure, FakeServer.contexts = False, None, []
     monkeypatch.setattr(smtplib, "SMTP", FakeServer)
     monkeypatch.setattr(smtplib, "SMTP_SSL", FakeServer)
     yield FakeServer
