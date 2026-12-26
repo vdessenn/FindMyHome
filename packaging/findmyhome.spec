@@ -23,7 +23,9 @@ a = Analysis(  # noqa: F821
     hiddenimports=[],
     hookspath=[],
     runtime_hooks=[],
-    excludes=["tkinter", "unittest", "pydoc", "doctest"],
+    # findmyhome_local: the binary is a public channel, so the private overlay (brand, private
+    # adapters) stays out even on a machine where it happens to be importable.
+    excludes=["tkinter", "unittest", "pydoc", "doctest", "findmyhome_local"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)  # noqa: F821
