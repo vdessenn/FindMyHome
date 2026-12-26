@@ -17,6 +17,25 @@ repos:
         language: system
         types_or: [python, pyi]
         require_serial: true
+      # A logo is a deployment's, not the engine's: it lives in the private findmyhome_local.
+      - id: no-images
+        name: no images outside tests/fixtures
+        language: fail
+        entry: images belong to the private overlay (findmyhome_local), not to this repository
+        files: \.(png|svg|jpe?g|gif|webp|ico)$
+        exclude: ^tests/fixtures/
+      # Names that must never be published, read from a list kept outside this repository (a list
+      # committed here would publish exactly what it guards). Absent list: nothing to check.
+      - id: private-names
+        name: no private names
+        language: system
+        entry: >-
+          python3 -c "import pathlib, re, sys;
+          p = pathlib.Path('notes/neutralisation.txt');
+          words = [l.split('==>')[0] for l in p.read_text().splitlines() if '==>' in l] if p.exists() else [];
+          rx = [(w, re.compile('(?<![A-Za-z0-9])' + re.escape(w) + '(?![A-Za-z0-9])')) for w in words];
+          hits = [f + ': ' + w for f in sys.argv[1:] for w, r in rx if r.search(pathlib.Path(f).read_text(errors='ignore'))];
+          print(*hits, sep=chr(10)); sys.exit(bool(hits))"
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
