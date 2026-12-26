@@ -8,14 +8,19 @@ worth more than the rest is the escaping: every field in this email came from so
 
 from __future__ import annotations
 
+import os
 import smtplib
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
 from conftest import FakeServer
 
-from findmyhome.config import Smtp
-from findmyhome.digest import DigestError, is_quiet, render, send
+from findmyhome import digest
+from findmyhome.config import Brand, Smtp
+from findmyhome.digest import HEADER_CID, DigestError, is_quiet, render, send
 from findmyhome.listing import Listing
 from findmyhome.store import Changes, PriceChange
 
@@ -246,19 +251,79 @@ def test_the_footer_counts_the_sites_in_the_digest_language() -> None:
     assert "Envoyé par FindMyHome · 2 sites" in two.html
 
 
-def test_the_header_image_travels_inside_the_message(smtp_server: type[FakeServer]) -> None:
+BRAND = Brand(accent="#123456", header=b"\x89PNG fake", width=295, height=48, alt="Our Homes")
+
+
+@pytest.fixture
+def branded(monkeypatch: pytest.MonkeyPatch) -> Brand:
+    """What a deployment with the private overlay looks like. The overlay's import is tested in
+    `test_the_brand_comes_from_the_private_overlay`; here only its effect matters."""
+    monkeypatch.setattr(digest, "BRAND", BRAND)
+    return BRAND
+
+
+def test_without_a_brand_the_header_is_plain_text_and_nothing_is_attached(
+    smtp_server: type[FakeServer],
+) -> None:
+    """This repository ships no logo: anyone can run the engine, only a deployment carries one."""
+    mail = render([changes(new=[listing()])])
+    assert ">FindMyHome</div>" in mail.html
+    assert "cid:" not in mail.html
+    send(SMTP, mail)
+    (message,) = smtp_server.sent
+    assert not [part for part in message.walk() if part.get_content_maintype() == "image"]
+
+
+def test_a_brand_header_travels_inside_the_message(
+    branded: Brand, smtp_server: type[FakeServer]
+) -> None:
     """Gmail renders neither SVG nor web fonts, and blocks remote images by default: the header
     is a PNG attached inline, and the HTML points at it by Content-ID."""
-    from findmyhome.digest import HEADER_CID
-
     send(SMTP, render([changes(new=[listing()])]))
     (message,) = smtp_server.sent
     html = message.get_body(("html",))
     assert f"cid:{HEADER_CID}" in html.get_content()
     (image,) = [part for part in message.walk() if part.get_content_type() == "image/png"]
     assert image["Content-ID"] == f"<{HEADER_CID}>"
-    assert image.get_content().startswith(b"\x89PNG")
+    assert image.get_content() == branded.header
 
 
-def test_the_header_names_the_project_when_images_are_blocked() -> None:
-    assert "alt='FindMyHome'" in render([changes(new=[listing()])]).html
+def test_a_brand_sets_the_colour_and_the_blocked_images_text(branded: Brand) -> None:
+    html = render([changes(new=[listing()])]).html
+    assert "alt='Our Homes'" in html
+    assert html.count(branded.accent) >= 3  # the band, the heading rule, the link
+    assert "#33415c" not in html
+
+
+_PROBE = "import findmyhome.digest as d; print(d.BRAND.alt)"
+
+
+def _probe(overlay: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+    """Import `digest` in a fresh interpreter with `overlay` as `findmyhome_local`. A subprocess,
+    not a reload: reloading `digest` would swap `DigestError` under every other test."""
+    package = tmp_path / "findmyhome_local"
+    package.mkdir()
+    (package / "__init__.py").write_text(overlay)
+    env = {**os.environ, "PYTHONPATH": str(tmp_path)}
+    return subprocess.run(
+        [sys.executable, "-c", _PROBE], capture_output=True, text=True, env=env, check=False
+    )
+
+
+def test_the_brand_comes_from_the_private_overlay(tmp_path: Path) -> None:
+    overlay = (
+        "from findmyhome.config import Brand\n"
+        "SITES = {}\n"
+        "BRAND = Brand(accent='#000', header=b'', width=1, height=1, alt='From the overlay')\n"
+    )
+    probe = _probe(overlay, tmp_path)
+    assert probe.returncode == 0, probe.stderr
+    assert probe.stdout.strip() == "From the overlay"
+
+
+def test_an_overlay_without_a_brand_is_raised_not_swallowed(tmp_path: Path) -> None:
+    """Principle 6 on our own code: a deployment that lost its brand must say so, not quietly
+    send the neutral header."""
+    probe = _probe("SITES = {}\n", tmp_path)
+    assert probe.returncode != 0
+    assert "BRAND" in probe.stderr

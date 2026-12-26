@@ -12,8 +12,6 @@ ROOT = Path(SPECPATH).parent  # noqa: F821 - SPECPATH is injected by PyInstaller
 # Without this metadata, importlib.metadata.version("findmyhome") raises PackageNotFoundError
 # inside the frozen binary: the package is there, its distribution is not.
 datas = copy_metadata("findmyhome")
-# The email header image: read through importlib.resources, so it must ship inside the package.
-datas += [(str(ROOT / "findmyhome" / "assets"), "findmyhome/assets")]
 
 a = Analysis(  # noqa: F821
     [str(ROOT / "findmyhome" / "__main__.py")],

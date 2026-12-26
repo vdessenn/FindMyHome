@@ -16,21 +16,30 @@ import ssl
 from collections.abc import Sequence
 from dataclasses import dataclass
 from email.message import EmailMessage
-from importlib.resources import files
 
-from findmyhome.config import PASSWORD_ENV, Smtp
+from findmyhome.config import PASSWORD_ENV, Brand, Smtp
 from findmyhome.listing import Listing
 from findmyhome.store import Changes, PriceChange
 
 _MUTED = "color:#666"
-_ACCENT = "#33415c"  # the emblem's own green
-# The emblem and the title, white on transparent, drawn at twice the size they are shown at.
-# A PNG sent inline rather than the SVG or a web font: Gmail renders neither, and an inline
-# (CID) image needs no "show images" click. `logo/` holds the source it was exported from.
+_NEUTRAL = "#33415c"  # the engine's own colour, for a deployment without a brand
+# A branded header is a PNG sent inline rather than an SVG or a web font: Gmail renders neither,
+# and an inline (CID) image needs no "show images" click.
 HEADER_CID = "findmyhome-header"
-_HEADER = files("findmyhome") / "assets" / "header.png"
-_H2 = f"font-size:17px;margin:28px 0 12px;padding-left:10px;border-left:4px solid {_ACCENT}"
 _TIMEOUT = 30.0
+
+# The look is the deployment's, not the engine's: this repository ships no logo. The overlay is
+# the one that already adds private adapters (sites/base.py), with the same rule - absent is
+# normal, present but broken is raised (principle 6). Read at call time, so a test can swap it.
+BRAND: Brand | None
+try:
+    from findmyhome_local import BRAND as _private
+except ModuleNotFoundError as missing:
+    if missing.name != "findmyhome_local":
+        raise
+    BRAND = None
+else:
+    BRAND = _private
 
 
 class DigestError(RuntimeError):
@@ -116,6 +125,21 @@ def _text_row(listing: Listing, note: str, words: dict[str, str]) -> str:
     return f"- {listing.title or listing.url}{note}\n  {_facts(listing, words)}\n  {listing.url}"
 
 
+def _accent() -> str:
+    return _NEUTRAL if BRAND is None else BRAND.accent
+
+
+def _header() -> str:
+    band = f"background:{_accent()};padding:14px 20px"
+    if BRAND is None:
+        return f"<div style='{band};color:#fff;font:600 22px Georgia,serif'>FindMyHome</div>"
+    return (
+        f"<div style='{band}'><img src='cid:{HEADER_CID}' alt='{_e(BRAND.alt)}' "
+        f"width='{BRAND.width}' height='{BRAND.height}' style='display:block;border:0;"
+        "max-width:100%;height:auto;color:#fff;font:22px Georgia,serif'></div>"
+    )
+
+
 def _html_row(listing: Listing, note: str, words: dict[str, str]) -> str:
     photo = (
         ""
@@ -125,7 +149,8 @@ def _html_row(listing: Listing, note: str, words: dict[str, str]) -> str:
     )
     return (
         f'<li style="margin:0 0 20px;overflow:hidden;list-style:none">{photo}'
-        f'<a href="{_e(listing.url)}" style="color:{_ACCENT};font-weight:600;text-decoration:none">'
+        f'<a href="{_e(listing.url)}" '
+        f'style="color:{_accent()};font-weight:600;text-decoration:none">'
         f"{_e(listing.title or listing.url)}</a>{_e(note)}"
         f'<div style="{_MUTED};margin-top:4px">{_e(_facts(listing, words))}</div></li>'
     )
@@ -163,6 +188,7 @@ def _count(number: int, singular: str, plural: str) -> str:
 def render(runs: Sequence[Changes], language: str = "en") -> Mail:
     """The digest as a subject and two bodies. Pure: it neither reads nor sends anything."""
     words = _WORDS[language]
+    h2 = f"font-size:17px;margin:28px 0 12px;padding-left:10px;border-left:4px solid {_accent()}"
     sections = [
         (heading, singular, plural, rows)
         for (heading, singular, plural), rows in zip(
@@ -179,7 +205,7 @@ def render(runs: Sequence[Changes], language: str = "en") -> Mail:
             f"{heading}\n{'=' * len(heading)}\n" + "\n".join(_text_row(*row, words) for row in rows)
         )
         body.append(
-            f"<h2 style='{_H2}'>{heading}</h2><ul style='padding:0;margin:0'>"
+            f"<h2 style='{h2}'>{heading}</h2><ul style='padding:0;margin:0'>"
             + "".join(_html_row(*row, words) for row in rows)
             + "</ul>"
         )
@@ -189,7 +215,7 @@ def render(runs: Sequence[Changes], language: str = "en") -> Mail:
             f"{heading}\n{'=' * len(heading)}\n" + "\n".join(f"- {note}" for note in anomalies)
         )
         body.append(
-            f"<h2 style='{_H2}'>{heading}</h2><ul>"
+            f"<h2 style='{h2}'>{heading}</h2><ul>"
             + "".join(f"<li>{_e(note)}</li>" for note in anomalies)
             + "</ul>"
         )
@@ -210,10 +236,8 @@ def render(runs: Sequence[Changes], language: str = "en") -> Mail:
             # The preheader: what the inbox shows next to the subject, instead of the first heading.
             f"<div style='display:none;max-height:0;overflow:hidden'>{summary}</div>"
             "<div style='max-width:600px;margin:0 auto;background:#fff'>"
-            f"<div style='background:{_ACCENT};padding:14px 20px'><img src='cid:{HEADER_CID}' "
-            "alt='FindMyHome' width='295' height='48' style='display:block;border:0;"
-            "max-width:100%;height:auto;color:#fff;font:22px Georgia,serif'></div>"
-            "<div style='padding:4px 20px 20px'>"
+            + _header()
+            + "<div style='padding:4px 20px 20px'>"
             + ("".join(body) or f"<p>{words['quiet']}</p>")
             + f"</div><p style='{_MUTED};font-size:12px;padding:12px 20px;margin:0;"
             f"border-top:1px solid #eee'>{words['footer']} · {sites} site"
@@ -253,9 +277,10 @@ def send(smtp: Smtp, mail: Mail) -> None:
     message["To"] = ", ".join(smtp.recipients)
     message.set_content(mail.text)
     message.add_alternative(mail.html, subtype="html")
-    html_part = message.get_body(("html",))
-    assert html_part is not None  # just added above
-    html_part.add_related(_HEADER.read_bytes(), "image", "png", cid=f"<{HEADER_CID}>")
+    if BRAND is not None:
+        html_part = message.get_body(("html",))
+        assert html_part is not None  # just added above
+        html_part.add_related(BRAND.header, "image", "png", cid=f"<{HEADER_CID}>")
 
     try:
         with _server(smtp) as server:

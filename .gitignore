@@ -29,5 +29,6 @@ __pycache__/
 .coverage
 htmlcov/
 
-# Private adapter overlay, kept in its own repository.
+# Private overlay (brand, private adapters): its own repository, cloned here as local/.
 findmyhome_local/
+local/

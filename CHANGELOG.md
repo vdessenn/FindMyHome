@@ -19,10 +19,11 @@ versioning: [SemVer](https://semver.org/).
   `url/loc` entries only (each also carries an `image:loc`). The slug gives transaction, town,
   kind and rooms but no postcode, so the town prefilters only when the search names towns. Fields
   come from the page's `viewItem` analytics event. The core did not change (principle 1).
-- The digest header carries the project emblem and its title in a serif, on the emblem's green
-  (`#33415c`). Both travel as one PNG attached inline (CID), exported from `logo/`: Gmail renders
-  neither SVG nor web fonts, and blocks remote images until asked. `alt` keeps the name readable
-  when images are off.
+- A deployment's own email header, through the private overlay: `findmyhome_local.BRAND`
+  (`config.Brand`: accent colour, a PNG header, its size and `alt`). The PNG travels attached
+  inline (CID), since Gmail renders neither SVG nor web fonts and blocks remote images until asked.
+  Without an overlay the header is the project name in plain text on a neutral colour: this
+  repository ships no logo. An overlay present but without `BRAND` is raised, not ignored.
 - `[smtp] tls = "starttls" | "implicit"`: implicit TLS on any port a relay chooses, not only
   465. The default still follows the port.
 

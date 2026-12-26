@@ -71,7 +71,7 @@ package "findmyhome.sites" {
 }
 
 package "findmyhome_local\n(private, not in this repo)" {
-  [further adapters] as priv
+  [further adapters\n+ BRAND] as priv
 }
 
 cloud "Agency sites" as web
@@ -525,7 +525,7 @@ findmyhome/
         base.py      # Site Protocol + registry + private overlay
         orpi.py
         laforet.py
-findmyhome_local/    # optional, git-ignored: private adapters (see below)
+findmyhome_local/    # optional, git-ignored: private adapters and brand (see below)
 config.example.toml
 tests/test_store.py
 tests/test_orpi.py
@@ -546,6 +546,11 @@ without it when it is not. Nothing else in the codebase knows the difference: a 
 honours the same `Site` contract and goes through the same pipeline. The registry catches only
 `ModuleNotFoundError` naming `findmyhome_local` itself - an overlay that is present but fails to
 import is raised, not swallowed, because principle 6 applies to our own code too.
+
+The same overlay carries the deployment's look: `digest.py` imports `BRAND` from it the same way,
+and draws a plain-text header on a neutral colour without it. A logo is not a setting, so it is
+not a `config.toml` key; and a deployment's logo is not the engine's, so this repository holds
+none. `Brand` itself lives in `config.py`, a module the overlay can import without a cycle.
 
 The tests are `test_smoke`, `test_fetch`, `test_listing`, `test_config`, `test_search`,
 `test_store`, `test_sites`, `test_pipeline`, `test_orpi` and `test_digest`.

@@ -50,10 +50,11 @@ def _under(value: float | None, floor: int | None) -> bool:
 
 def _fold(text: str) -> str:
     # Case, accents and separators. The condition this used to wait for is met: sites publish
-    # their cities as URL slugs, so "Évergreen" arrives as "evergreen" and "Villers-sur-Meuse" as either
-    # "villers-sur-meuse" or "Villers Sur Meuse" depending on where it was read. A config written by a
-    # human matches none of them otherwise. The price is that two names differing only by an
-    # accent now merge - a far smaller failure than a criterion that silently matches nothing.
+    # their cities as URL slugs, so "Évergreen" arrives as "evergreen" and "Villers-sur-Meuse" as
+    # either "villers-sur-meuse" or "Villers Sur Meuse" depending on where it was read. A config
+    # written by a human matches none of them otherwise. The price is that two names differing
+    # only by an accent now merge - a far smaller failure than a criterion that silently matches
+    # nothing.
     unaccented = unicodedata.normalize("NFD", text)
     plain = "".join(c for c in unaccented if not unicodedata.combining(c))
     return " ".join(plain.replace("-", " ").split()).casefold()
@@ -127,6 +128,22 @@ class Smtp:
     # Never in the file, never in a log: the repository is public and a config gets printed by
     # accident. Absent is `None`, not an error - only sending actually needs it.
     password: str | None = field(default=None, repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class Brand:
+    """A deployment's own look for the email header, from the private `findmyhome_local` overlay.
+
+    Not a `config.toml` table: a logo is not a setting, and this repository ships none. It lives
+    here rather than in `digest` because the overlay builds one at import time, and `digest`
+    imports the overlay - the class has to sit in a module that does not.
+    """
+
+    accent: str  # links, heading rules and the header band
+    header: bytes = field(repr=False)  # PNG, drawn at twice `width` x `height`
+    width: int
+    height: int
+    alt: str  # what an inbox that blocks images shows instead
 
 
 @dataclass(frozen=True, slots=True)
