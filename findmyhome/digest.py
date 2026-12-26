@@ -16,13 +16,19 @@ import ssl
 from collections.abc import Sequence
 from dataclasses import dataclass
 from email.message import EmailMessage
+from importlib.resources import files
 
 from findmyhome.config import PASSWORD_ENV, Smtp
 from findmyhome.listing import Listing
 from findmyhome.store import Changes, PriceChange
 
 _MUTED = "color:#666"
-_ACCENT = "#1f6f5c"
+_ACCENT = "#33415c"  # the emblem's own green
+# The emblem and the title, white on transparent, drawn at twice the size they are shown at.
+# A PNG sent inline rather than the SVG or a web font: Gmail renders neither, and an inline
+# (CID) image needs no "show images" click. `logo/` holds the source it was exported from.
+HEADER_CID = "findmyhome-header"
+_HEADER = files("findmyhome") / "assets" / "header.png"
 _H2 = f"font-size:17px;margin:28px 0 12px;padding-left:10px;border-left:4px solid {_ACCENT}"
 _TIMEOUT = 30.0
 
@@ -204,8 +210,10 @@ def render(runs: Sequence[Changes], language: str = "en") -> Mail:
             # The preheader: what the inbox shows next to the subject, instead of the first heading.
             f"<div style='display:none;max-height:0;overflow:hidden'>{summary}</div>"
             "<div style='max-width:600px;margin:0 auto;background:#fff'>"
-            f"<div style='background:{_ACCENT};color:#fff;padding:16px 20px;font-size:18px;"
-            f"font-weight:700'>FindMyHome</div><div style='padding:4px 20px 20px'>"
+            f"<div style='background:{_ACCENT};padding:14px 20px'><img src='cid:{HEADER_CID}' "
+            "alt='FindMyHome' width='295' height='48' style='display:block;border:0;"
+            "max-width:100%;height:auto;color:#fff;font:22px Georgia,serif'></div>"
+            "<div style='padding:4px 20px 20px'>"
             + ("".join(body) or f"<p>{words['quiet']}</p>")
             + f"</div><p style='{_MUTED};font-size:12px;padding:12px 20px;margin:0;"
             f"border-top:1px solid #eee'>{words['footer']} · {sites} site"
@@ -245,6 +253,9 @@ def send(smtp: Smtp, mail: Mail) -> None:
     message["To"] = ", ".join(smtp.recipients)
     message.set_content(mail.text)
     message.add_alternative(mail.html, subtype="html")
+    html_part = message.get_body(("html",))
+    assert html_part is not None  # just added above
+    html_part.add_related(_HEADER.read_bytes(), "image", "png", cid=f"<{HEADER_CID}>")
 
     try:
         with _server(smtp) as server:

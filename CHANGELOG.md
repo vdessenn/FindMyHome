@@ -19,6 +19,10 @@ versioning: [SemVer](https://semver.org/).
   `url/loc` entries only (each also carries an `image:loc`). The slug gives transaction, town,
   kind and rooms but no postcode, so the town prefilters only when the search names towns. Fields
   come from the page's `viewItem` analytics event. The core did not change (principle 1).
+- The digest header carries the project emblem and its title in a serif, on the emblem's green
+  (`#33415c`). Both travel as one PNG attached inline (CID), exported from `logo/`: Gmail renders
+  neither SVG nor web fonts, and blocks remote images until asked. `alt` keeps the name readable
+  when images are off.
 - `[smtp] tls = "starttls" | "implicit"`: implicit TLS on any port a relay chooses, not only
   465. The default still follows the port.
 

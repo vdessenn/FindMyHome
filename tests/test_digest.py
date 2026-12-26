@@ -244,3 +244,21 @@ def test_the_footer_counts_the_sites_in_the_digest_language() -> None:
     assert "Sent by FindMyHome · 1 site<" in render([changes()]).html
     two = render([changes(), changes(site="laforet")], "fr")
     assert "Envoyé par FindMyHome · 2 sites" in two.html
+
+
+def test_the_header_image_travels_inside_the_message(smtp_server: type[FakeServer]) -> None:
+    """Gmail renders neither SVG nor web fonts, and blocks remote images by default: the header
+    is a PNG attached inline, and the HTML points at it by Content-ID."""
+    from findmyhome.digest import HEADER_CID
+
+    send(SMTP, render([changes(new=[listing()])]))
+    (message,) = smtp_server.sent
+    html = message.get_body(("html",))
+    assert f"cid:{HEADER_CID}" in html.get_content()
+    (image,) = [part for part in message.walk() if part.get_content_type() == "image/png"]
+    assert image["Content-ID"] == f"<{HEADER_CID}>"
+    assert image.get_content().startswith(b"\x89PNG")
+
+
+def test_the_header_names_the_project_when_images_are_blocked() -> None:
+    assert "alt='FindMyHome'" in render([changes(new=[listing()])]).html
