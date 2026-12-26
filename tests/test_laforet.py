@@ -22,15 +22,11 @@ from findmyhome.sites.laforet import SITEMAP, Laforet
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 HOUSE = "https://www.laforet.com/agence-immobiliere/evergreen/acheter/north-haverbrook/maison-4-pieces-50000001"
-FLAT_RENT = (
-    "https://www.laforet.com/agence-immobiliere/springfield/louer/springfield/appartement-3-pieces-50000002"
-)
+FLAT_RENT = "https://www.laforet.com/agence-immobiliere/springfield/louer/springfield/appartement-3-pieces-50000002"
 NATIONAL = "https://www.laforet.com/acheter/la-foret-fouesnant/maison-5-pieces-52868639"
 PARKING = "https://www.laforet.com/agence-immobiliere/sevres/acheter/paris-03/parking-53079569"
 EVERGREEN_HOUSE = "https://www.laforet.com/agence-immobiliere/evergreen/acheter/evergreen/maison-5-pieces-52000001"
-SMALL_HOUSE = (
-    "https://www.laforet.com/agence-immobiliere/springfield/acheter/springfield/maison-3-pieces-52000002"
-)
+SMALL_HOUSE = "https://www.laforet.com/agence-immobiliere/springfield/acheter/springfield/maison-3-pieces-52000002"
 
 SEARCH = Search(
     transaction="sale",

@@ -22,9 +22,7 @@ from findmyhome.sites.orpi import SITEMAP, Orpi
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 SPRINGFIELD = "https://www.orpi.com/annonce-vente-maison-t5-springfield-12345-00000000-0000-4000-8000-000000000001/"
-EVERGREEN = (
-    "https://www.orpi.com/annonce-vente-maison-t4-evergreen-12350-00000000-0000-4000-8000-000000000003/"
-)
+EVERGREEN = "https://www.orpi.com/annonce-vente-maison-t4-evergreen-12350-00000000-0000-4000-8000-000000000003/"
 FLAT = "https://www.orpi.com/annonce-vente-appartement-t2-springfield-12345-00000000-0000-4000-8000-000000000004/"
 SPRINGFIELD_NORTH = "https://www.orpi.com/annonce-vente-maison-t8-springfield-12347-00000000-0000-4000-8000-000000000005/"
 ELSEWHERE = "https://www.orpi.com/annonce-vente-maison-t4-villers-sur-meuse-55220-7230-048927-180/"
@@ -112,7 +110,9 @@ def test_the_right_town_under_an_unlisted_postcode_is_still_downloaded(orpi: Orp
 
 
 def test_a_rental_slug_is_refused_by_a_sale_search(orpi: Orpi) -> None:
-    assert not orpi.prefilter("https://www.orpi.com/annonce-location-maison-t5-springfield-12345-abc/")
+    assert not orpi.prefilter(
+        "https://www.orpi.com/annonce-location-maison-t5-springfield-12345-abc/"
+    )
 
 
 def test_a_url_the_slug_rule_cannot_read_is_downloaded(orpi: Orpi) -> None:

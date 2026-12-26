@@ -69,7 +69,7 @@ def test_the_city_is_compared_without_case() -> None:
 
 
 def test_the_city_is_compared_without_accents() -> None:
-    """Sites write their cities as URL slugs, so a config saying "Évergreen" has to match "evergreen"."""
+    """Sites write their cities as URL slugs: a config saying "Évergreen" must match "evergreen"."""
     search = Search(transaction="sale", cities=("Évergreen",))
     assert search.matches(listing(city="evergreen"))
 
