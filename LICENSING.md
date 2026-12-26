@@ -32,6 +32,6 @@ above. Without it, dual licensing stops being possible.
 
 ## History
 
-Commits up to and including `b5c3a1a` (2026-09-08) were published under the MIT licence. That
-grant is irrevocable: anyone who obtained the code at those revisions keeps their MIT rights over
-that snapshot, for good. The relicensing applies from the following commit onwards.
+Commits up to and including `35cdbf7` (2026-09-08; `b5c3a1a` before the history was rewritten on
+2026-12-26) were published under the MIT licence. That grant is irrevocable: anyone who obtained
+the code at those revisions keeps their MIT rights over that snapshot, for good. The relicensing applies from the following commit onwards.

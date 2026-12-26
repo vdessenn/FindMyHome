@@ -105,7 +105,8 @@ versioning: [SemVer](https://semver.org/).
   service one day, and the AGPL is the only licence whose section 13 stops a third party from
   running a closed fork as a competing service. Dual licensing is documented in `LICENSING.md`,
   and `CONTRIBUTING.md` now asks contributors for the copyright assignment it depends on.
-  Commits up to `b5c3a1a` stay MIT for whoever already holds them — the change is prospective.
+  Commits up to `35cdbf7` (`b5c3a1a` before the 2026-12-26 history rewrite) stay MIT for whoever
+  already holds them — the change is prospective.
 - `findmyhome/sites/orpi.py` parses through selectolax's lexbor backend (Apache-2.0) instead of
   Modest (LGPL-2.1): identical API, and no relink obligation on the standalone binary.
 - `findmyhome/sites/base.py` merges an optional `findmyhome_local` package into the registry,
